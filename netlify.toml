@@ -1,3 +1,7 @@
+# Não gasta créditos do Netlify com build quando só mudou código das funções do Supabase
+[build]
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':(exclude)supabase' ':(exclude)scripts' ':(exclude).github'"
+
 [[redirects]]
   from = "/entrar"
   to = "/login.html"
