@@ -1458,6 +1458,17 @@ function atualizarCartaoAgente(el, resultado, query, entidadeHtmlExtra){
     ? `<div class="ac-imagem-gerada-wrap"><img class="ac-imagem-gerada" src="${resultado.imagem_gerada}" loading="lazy" alt="Imagem criada pelo agente" onerror="imagemFalhouCarregar(this)"></div>`
     : '';
 
+  // Vídeo grátis: slideshow de cenas com zoom lento e transição suave (sem Gemini Omni pago)
+  const videoSlidesHtml = (!resultado.video_gerado && Array.isArray(resultado.video_slides) && resultado.video_slides.length)
+    ? `<div class="ac-imagem-gerada-wrap ac-slideshow" style="position:relative;aspect-ratio:2/3;max-height:520px;overflow:hidden;border-radius:14px;background:#000">${resultado.video_slides.map((u, i) => `<img src="${u}" alt="Cena ${i + 1} do vídeo" loading="eager" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;animation:acSlide ${resultado.video_slides.length * 4}s linear infinite;animation-delay:${i * 4}s">`).join('')}<div style="position:absolute;bottom:8px;right:10px;font-size:.7rem;color:#fff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:10px">🎬 vídeo em cenas</div></div>`
+    : '';
+  if (videoSlidesHtml && !document.getElementById('acSlideCss')) {
+    const st = document.createElement('style'); st.id = 'acSlideCss';
+    const n = resultado.video_slides.length, p = 100 / n;
+    st.textContent = `@keyframes acSlide{0%{opacity:0;transform:scale(1)}${(p*0.15).toFixed(1)}%{opacity:1}${(p*0.9).toFixed(1)}%{opacity:1}${(p*1.1).toFixed(1)}%{opacity:0;transform:scale(1.12)}100%{opacity:0}}`;
+    document.head.appendChild(st);
+  }
+
   const videoGeradoHtml = resultado.video_gerado
     ? `<div class="ac-imagem-gerada-wrap"><video class="ac-imagem-gerada" src="${resultado.video_gerado}" controls playsinline preload="metadata" onerror="this.closest('.ac-imagem-gerada-wrap').innerHTML='<div class=\\'ac-img-erro-box\\'><div style=\\'font-size:1.6rem\\'>🎬</div><div style=\\'font-size:.8rem;color:var(--muted);margin-top:6px\\'>O vídeo não carregou agora — tenta de novo em instantes.</div></div>'"></video></div>`
     : '';
@@ -1499,7 +1510,7 @@ function atualizarCartaoAgente(el, resultado, query, entidadeHtmlExtra){
       <div class="ac-texto">${esc(resultado.resposta_curta||'')}</div>
       ${resultado.ponto_de_vista ? `<div class="ac-opiniao">💭 ${esc(resultado.ponto_de_vista)}</div>` : ''}
       ${imagemGeradaHtml}
-      ${videoGeradoHtml}
+      ${videoGeradoHtml}${videoSlidesHtml}
       ${jogoGeradoHtml}
       ${detalhadaHtml}
       ${cardsHtml ? `<div class="ac-cards-wrap"><div class="ac-cards-scroll">${cardsHtml}</div></div>` : ''}
