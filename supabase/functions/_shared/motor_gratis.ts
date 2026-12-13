@@ -106,7 +106,12 @@ async function viaPollinations(system: string | undefined, msgs: Msg[], _maxToke
   if (POLL_KEY) headers.Authorization = `Bearer ${POLL_KEY}`;
   const body: any = { model: "openai", messages, private: true, referrer: "fizu.com.br" };
   if (json) body.response_format = { type: "json_object" };
-  const r = await fetchT(url, { method: "POST", headers, body: JSON.stringify(body) }, 45000);
+  let r = await fetchT(url, { method: "POST", headers, body: JSON.stringify(body) }, 60000);
+  if (r.status === 429 || r.status === 402) {
+    // Sem chave o limite é ~1 pedido a cada 15 s: espera e tenta mais uma vez.
+    await new Promise((ok) => setTimeout(ok, 16000));
+    r = await fetchT(url, { method: "POST", headers, body: JSON.stringify(body) }, 60000);
+  }
   if (!r.ok) throw new Error(`pollinations ${r.status}`);
   const d = await r.json();
   const txt = String(d.choices?.[0]?.message?.content || "").trim();

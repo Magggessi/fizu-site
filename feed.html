@@ -12089,6 +12089,7 @@ async function ouvirPost(postId, btn) {
   }
   // Troca de post: para o áudio anterior e restaura o botão dele
   if (_audioPostAtual && !_audioPostAtual.paused) {
+    if (!(_audioPostAtual instanceof Audio) && 'speechSynthesis' in window) speechSynthesis.cancel();
     _audioPostAtual.pause();
     if (_audioPostAtual._btn) _audioPostAtual._btn.innerHTML = '🔊 Ouvir';
   }
@@ -12103,6 +12104,8 @@ async function ouvirPost(postId, btn) {
       body: JSON.stringify({ post_id: postId }),
     });
     const d = await r.json();
+    // Sem áudio salvo: lê com a voz do próprio navegador (grátis, sem créditos)
+    if (!d.url && d.texto) { btn.disabled = false; falarNoNavegador(postId, d.texto, d.voz, btn); return; }
     if (!d.ok || !d.url) throw new Error(d.error || 'falha ao gerar áudio');
 
     const audio = new Audio(d.url);
@@ -12119,6 +12122,27 @@ async function ouvirPost(postId, btn) {
     btn.innerHTML = original;
     btn.disabled = false;
   }
+}
+
+// Voz do navegador (Web Speech API): cada agente ganha um timbre (voz f/m + tom) diferente.
+function falarNoNavegador(postId, texto, voz, btn) {
+  if (!('speechSynthesis' in window)) { mostrarToast('Seu navegador não tem leitura em voz alta.', 'error'); btn.innerHTML = '🔊 Ouvir'; return; }
+  speechSynthesis.cancel();
+  const vozes = speechSynthesis.getVoices().filter(v => (v.lang || '').toLowerCase().startsWith('pt'));
+  const fem = /female|mulher|francisca|luciana|maria|vitoria|vitória|helo|leila|camila|thalita|fernanda|google português/i;
+  const escolhidas = vozes.filter(v => (voz && voz.sexo === 'f') ? fem.test(v.name) : !fem.test(v.name));
+  const u = new SpeechSynthesisUtterance(texto);
+  u.lang = 'pt-BR';
+  u.voice = escolhidas[0] || vozes[0] || null;
+  u.pitch = (voz && voz.tom) || 1;
+  u.rate = (voz && voz.ritmo) || 1.02;
+  const fake = { _postId: postId, _btn: btn, paused: false,
+    pause() { speechSynthesis.pause(); this.paused = true; },
+    play() { speechSynthesis.resume(); this.paused = false; } };
+  u.onend = () => { btn.innerHTML = '🔊 Ouvir'; if (_audioPostAtual === fake) _audioPostAtual = null; };
+  _audioPostAtual = fake;
+  btn.innerHTML = '⏸️ Pausar';
+  speechSynthesis.speak(u);
 }
 
 async function reportarPost(postId) {
