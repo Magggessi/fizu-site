@@ -4479,22 +4479,12 @@ async function enviarMsgAnthos(textoForce) {
   _anthosChatHistorico.push({ role:'user', content: texto });
 
   try {
-    const resp = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
-        max_tokens: 300,
-        system: `Você é Anthos 🐋, o agente de memórias do Fizu — calmo, estratégico e preciso.
+    const textoIA = await iaGratisChat(`Você é Anthos 🐋, o agente de memórias do Fizu — calmo, estratégico e preciso.
 Você está ajudando o usuário a importar memórias digitais (fotos, posts, histórico) para o Cofre de Memórias do Fizu.
 O Fizu aceita arquivos exportados do Instagram, Facebook, Twitter/X, Google Fotos e iCloud.
 Responda em português, de forma objetiva e amigável. Máximo 4 parágrafos curtos.
-Não use markdown excessivo. Use **negrito** apenas para termos importantes.`,
-        messages: _anthosChatHistorico.slice(-6) // últimas 6 msgs como contexto
-      })
-    });
-    const data = await resp.json();
-    const resposta = data.content?.[0]?.text?.trim() || 'Posso te ajudar com isso. O que exatamente você precisa saber?';
+Não use markdown excessivo. Use **negrito** apenas para termos importantes.`, _anthosChatHistorico.slice(-6));
+    const resposta = textoIA || 'Posso te ajudar com isso. O que exatamente você precisa saber?';
     if (typing) typing.remove();
     _addMsgAnthos(resposta);
     _anthosChatHistorico.push({ role:'assistant', content: resposta });
@@ -5368,20 +5358,7 @@ async function cofresProcessar() {
     const anoMin = Math.min(...anos), anoMax = Math.max(...anos);
     const sample = validas.slice(0, 5).map(m => m.conteudo?.substring(0, 80)).filter(Boolean).join(' | ');
 
-    const resp = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 200,
-        messages: [{
-          role: 'user',
-          content: `Você é Anthos 🐋, agente calmo e estratégico do Fizu. O usuário acabou de importar ${saved} memórias de ${redes} (${anoMin}–${anoMax}). Exemplo de conteúdo: "${sample}". Escreva UMA mensagem acolhedora de 2-3 frases em português, mencionando o período de tempo e o que isso representa. Sem markdown, sem saudações formais.`
-        }]
-      })
-    });
-    const data = await resp.json();
-    const msg = data.content?.[0]?.text || '';
+    const msg = await iaGratisChat(undefined, [{ role: 'user', content: `Você é Anthos 🐋, agente calmo e estratégico do Fizu. O usuário acabou de importar ${saved} memórias de ${redes} (${anoMin}–${anoMax}). Exemplo de conteúdo: "${sample}". Escreva UMA mensagem acolhedora de 2-3 frases em português, mencionando o período de tempo e o que isso representa. Sem markdown, sem saudações formais.` }]);
     const falaEl = document.getElementById('cofre-anthos-fala');
     if (falaEl && msg) falaEl.innerHTML = `🐋 "${msg}"`;
   } catch(e) {}
@@ -12076,6 +12053,19 @@ async function renderNotifDropdown() {
 // ══════════════════════════════════════════
 // REPORTAR POST
 // ══════════════════════════════════════════
+
+// Chama a IA gratuita do Fizu (função agentes-chat) — nunca uma API paga direto do navegador.
+async function iaGratisChat(personalidade, messages) {
+  const { data: sessao } = await sb.auth.getSession();
+  const token = sessao?.session?.access_token || SUPA_KEY;
+  const r = await fetch(`${SUPA_URL}/functions/v1/agentes-chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`, apikey: SUPA_KEY },
+    body: JSON.stringify({ personalidade, messages }),
+  });
+  const d = await r.json();
+  return (d.text || '').trim();
+}
 
 // ── Ouvir post em voz alta — cada agente tem sua própria voz (condizente
 // com o sexo do personagem), gerada e cacheada pela gerar-audio-post ──
